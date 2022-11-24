@@ -82,32 +82,32 @@
 ## 3. 配置tf文件
 
 创建第一个tf文件  
-![main.tf]
+
 ```
-    terraform {
-      required_providers {
-        aws = {
-          source  = "hashicorp/aws"
-          version = "~> 4.16"
-        }
-      }
-
-      required_version = ">= 1.2.0"
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 4.16"
     }
+  }
 
-    provider "aws" {
-      access_key = "********************"
-      secret_key = "********************"
-      region     = "eu-central-1"
-    }
+  required_version = ">= 1.2.0"
+}
 
-    resource "aws_vpc" "vpc" {
-      cidr_block           = "10.0.0.0/16"
-      enable_dns_hostnames = "true"
-      tags = {
-        Name = "my-vpc"
-      }
-    }
+provider "aws" {
+  access_key = "********************"
+  secret_key = "********************"
+  region     = "eu-central-1"
+}
+
+resource "aws_vpc" "vpc" {
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = "true"
+  tags = {
+    Name = "my-vpc"
+  }
+}
 ```
 > 注意: 这里的access_key和secret_key换成刚才AWS的iam user
   
