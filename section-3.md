@@ -156,29 +156,135 @@ variable "volume_size" {
   > var.aws_instance_sizes["large"]
   "t2.large"
   ```
-  注意:  
-  当类型不一致时会进行类型转换
-  [Collections-Types-map-2.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Collections-Types-map-2.tf)
-  ```
-  variable "student1" {
-    type        = map(string)     // 类型设定为string
-    description = "student information"
-    default = {
-      name = "xxxx"
-      age  = 20                   // 实际默认赋值为int型
-    }
-  }
-  ```
-  查看结果:  
-  age被转化为string型
-  ```
-  > var.student1
-  tomap({
-    "age" = "20"
-    "name" = "xxxx"
-  })
-  > var.student1.age
-  "20"
-  ```
   
 ### Structural Types
+
+※ 可以说是和collection类型可以说是形成一一对应的关系  
+　 只是前面的collection有类型要求, 而Strectural没有类型要求  
+　 包含以下两类
+
+- Tuple  
+  对应List，不同之处是Tuple里的数据元素可以是不同的数据类型  
+  [Structural-Types-tuple.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Structural-Types-tuple.tf)
+  ```
+  variable "tuple_test" {
+
+    type = tuple([string, number , string])
+
+    description = "tuple test"
+
+    default = ["a", 15, true]
+
+  }
+  ```
+  使用方法和list是完全一样的  
+  ```
+  > var.tuple_test
+  [
+    "a",
+    15,
+    true,
+  ]
+  > var.tuple_test[0]
+  "a"
+  > var.tuple_test[1]
+  15
+  > var.tuple_test[2]
+  true
+  >
+  ```
+
+- Object  
+  对应Map，但是数值的类型可以不同  
+  [Structural-Types-object.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Structural-Types-object.tf)
+  ```
+  variable "db_port" {
+    type = object({
+      external = number
+      internal = number
+      protocol = string
+    })
+
+    default = {
+      external = 5432
+      internal = 5433
+      protocol = "tcp"
+    }
+
+  }
+  ```
+  同样, object的使用方法和map是完全一样的
+  ```
+  > var.db_port
+  {
+    "external" = 5432
+    "internal" = 5433
+    "protocol" = "tcp"
+  }
+  > var.db_port.external
+  5432
+  > var.db_port["internal"]
+  5433
+  ```
+
+
+## 备注  
+
+- 当类型不一致时会进行类型转换  
+    比如:   
+    [Collections-Types-map-2.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Collections-Types-map-2.tf)
+    ```
+    variable "student1" {
+      type        = map(string)     // 类型设定为string
+      description = "student information"
+      default = {
+        name = "xxxx"
+        age  = 20                   // 实际默认赋值为number型
+      }
+    }
+    ```
+    查看结果:  
+    age被转化为string型
+    ```
+    > var.student1
+    tomap({
+      "age" = "20"
+      "name" = "xxxx"
+    })
+    > var.student1.age
+    "20"
+    ```
+- 关于 list/map 中项目的类型指定的省略
+  - 也可以不强制指定其中项目的类型  
+    比如:  
+    [Collections-Types-map-3.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Collections-Types-map-3.tf)
+    ```
+    variable "student2" {
+      type        = map
+      description = "student information"
+      default = {
+        name = "xxxx"
+        age  = 20
+        flag = true
+      }
+    }
+    ```
+  - 这时 list/map 会自动选定项目的类型  
+    其规则是:  
+    　　对于default的值
+    1. 如果所有项目的都是统一类型, 则会变成对应类型的list/map  
+    2. 如果项目中有string, 那么list/map会变成string类型, 其他的项目也都被自动转换成string  
+    比如上边的例子 student2  
+    age和flag虽然默认值分别是number和Boolean,   
+    但因为name是string型, age和flag全部自动转成string
+        ```
+        > var.student2
+        tomap({
+          "age" = "20"
+          "flag" = "true"
+          "name" = "xxxx"
+        })
+        ```
+    3. 如果项目是number和boolean混杂, 会直接报错
+
+
