@@ -10,7 +10,7 @@
 
 简单的例子
 
-[section3/demo.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/demo.tf#L8)
+[section3/demo.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/demo.tf)
 ```
 variable "name_label" {
 
@@ -25,8 +25,10 @@ variable "name_label" {
 使用的时候：  
 var.<name_label>
 
-我们可以使用  
-terraform console 去测试variable.  
+我们可以使用下面的 terraform console 去测试variable.  
+移动到有tf文件的路径下, 执行 ```terraform console``` 命令   
+进入交互式的console后, 直接执行var.<name_label>就可以看到结果   
+官方doc:  
 <https://www.terraform.io/cli/commands/console>
 
 
@@ -52,7 +54,7 @@ terraform console 去测试variable.
 这三种就不细说了, 就是程序中常见的基本类型  
 例子: 
 
-[section3/Primitive-Types.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Primitive-Types.tf)
+[Primitive-Types.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Primitive-Types.tf)
 
 ```
 variable "aws_secret_key" {
@@ -88,6 +90,8 @@ variable "volume_size" {
   比如 list(string), list(number)
 
   示例: 
+  [Collections-Types-list.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Collections-Types-list.tf)
+
   ```
   variable "aws_regions" {
 
@@ -115,7 +119,66 @@ variable "volume_size" {
   "eu-central-1"
   ```
 
+- map  
+  其实类似与java等中的map类  
+  key-value形式的集合  
+  和list一样也要求所有的value的数据类型一致  
+  示例:  
+  [Collections-Types-map.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Collections-Types-map.tf)
+  ```
+  variable "aws_instance_sizes" {
+    type        = map(string)
+    description = "instance sizes"
+    default = {
 
+      small  = "t2.micro"
+      medium = "t2.small"
+      large  = "t2.large"
+    }
+  }
+  ```
+  两种使用方式: 
+  - var.<name_label>.<key_name> 
+  - var.<name_label>["key_name"]
 
+  示例:  
+  ```
+  > var.aws_instance_sizes
+  tomap({
+    "large" = "t2.large"
+    "medium" = "t2.small"
+    "small" = "t2.micro"
+  })
 
+  > var.aws_instance_sizes.large
+  "t2.large"
+
+  > var.aws_instance_sizes["large"]
+  "t2.large"
+  ```
+  注意:  
+  当类型不一致时会进行类型转换
+  [Collections-Types-map-2.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section3-Variables-and-Outputs/Collections-Types-map-2.tf)
+  ```
+  variable "student1" {
+    type        = map(string)     // 类型设定为string
+    description = "student information"
+    default = {
+      name = "xxxx"
+      age  = 20                   // 实际默认赋值为int型
+    }
+  }
+  ```
+  查看结果:  
+  age被转化为string型
+  ```
+  > var.student1
+  tomap({
+    "age" = "20"
+    "name" = "xxxx"
+  })
+  > var.student1.age
+  "20"
+  ```
+  
 ### Structural Types
