@@ -63,6 +63,12 @@ variable "aws_secret_key" {
   sensitive   = true
 }
 
+variable "aws_access_key" {
+  type        = string
+  description = "aws access key"
+  sensitive   = true
+}
+
 variable "enable_dns_hostnames" {
   type        = bool
   description = "enable dns hostname"
@@ -342,7 +348,7 @@ variable "volume_size" {
 ※ 有多个存在时, 按照命令行参数传入的顺序依次赋值
 
 
-###  演示实例
+###  演示
 
 准备下边的文件 [main.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/main.tf)  
 ```
@@ -356,32 +362,6 @@ terraform {
   required_version = ">= 1.2.0"
 }
 
-variable "aws_access_key" {
-
-  type        = string
-  description = "aws access key"
-  sensitive   = true
-}
-
-variable "aws_secret_key" {
-  type        = string
-  description = "aws secret key"
-  sensitive   = true
-}
-
-variable "enable_dns_hostnames" {
-  type        = bool
-  description = "enable dns hostname"
-  default     = true
-}
-
-variable "aws_regions" {
-    type = list(string)
-    description = "Region to use for AWS"
-    default = ["ap-northeast-1", "us-east-2", "us-west-1", "us-west-2"]
-
-}
-
 provider "aws" {
   access_key = var.aws_access_key
   secret_key = var.aws_secret_key
@@ -391,10 +371,9 @@ provider "aws" {
 resource "aws_vpc" "vpc" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = var.enable_dns_hostnames
-  tags = {
-    Name = "my-vpc-demo"
-  }
+  tags                 = merge({ Name = "my-vpc-demo" }, local.common_tags)
 }
+
 ```
 1. 直接执行  ```terraform plan```  
 由于没有指定aws使用 ```aws_access_key``` 和 ```aws_secret_key```  
@@ -465,3 +444,75 @@ resource "aws_vpc" "vpc" {
     ```
 
 
+# Local
+
+可以tf文件中设定一些本地变量来供使用.   
+官方文档  
+<https://developer.hashicorp.com/terraform/language/values/locals>
+
+> 和Variable相比  
+> - Variable是变量, 目的是让我们能更加灵活的使用模板  
+> - Local不变量, 目的是除去模板中重复的部分, 让可读性更高, 管理也更清晰
+
+local的定义和使用方法基本类似. 
+
+> ※ 注意  
+>　定义时: 　　```locals {  } ```    
+>　调用时:　 　```local.<name_label>```
+
+local设定的例子:  
+[local.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/local.tf)
+```
+locals {
+  # Common tags to be assigned to all resources
+  common_tags = {
+    Company = "example.com"
+    Owner   = "test"
+  }
+}
+```
+local使用的例子:  
+[main.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/main.tf)  
+
+```
+(前略)
+...
+
+resource "aws_vpc" "vpc" {
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = var.enable_dns_hostnames
+  tags                 = merge({ Name = "my-vpc-demo" }, local.common_tags)
+}
+
+```
+> 关于这里使用到的merge语法参见 (预留)
+
+
+执行结果
+```
+$ terraform plan
+
+Terraform used the selected providers to generate the following execution plan. Resource actions are indicated  
+with the following symbols:
+  + create
+
+...
+(略)
+...
+
+          + "Name"    = "my-vpc-demo"
+          + "Owner"   = "test"
+        }
+      + tags_all                             = {
+          + "Company" = "example.com"
+          + "Name"    = "my-vpc-demo"
+          + "Owner"   = "test"
+        }
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+...
+(略)
+
+```
