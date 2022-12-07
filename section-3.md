@@ -228,7 +228,7 @@ variable "volume_size" {
   ```
 
 
-## 备注  
+### 备注  
 
 - 当类型不一致时会进行类型转换  
     比如:   
@@ -286,5 +286,182 @@ variable "volume_size" {
         })
         ```
     3. 如果项目是number和boolean混杂, 会直接报错
+
+
+## var的赋值
+
+当然除了前边提到的, 可以在定义var的时候设定一个默认值  
+还有以下几种方式, 可以在```terraform apply```或```terraform plan```的执行阶段进行赋值 
+
+### 变量赋值的方式
+- __环境变量__   
+环境变量中, 以"TF_VAR_"开头的变量会在terraform命令执行时加载, 比如:   
+  linux
+  ```
+  export TF_VAR_aws_access_key=xxxxxxxxxxxxxxxx
+  export TF_VAR_aws_secret_key=xxxxxxxxxxxxxxxx
+  ```
+  windows powershell
+  ```
+  $env:TF_VAR_aws_access_key="xxxxxxxxxxxxxxxx"
+  $env:TF_VAR_aws_secret_key="xxxxxxxxxxxxxxxx"
+  ```
+
+- __var数据文件__    
+如果执行的路径下, 以下文件名中的数据将被自动加载  
+  > terraform.tfvars  
+  terraform.tfvars.json  
+  .auto.tfvars  
+  .auto.tfvars.json  
+
+  使用例: (terraform.tfvars)
+  ```
+  aws_access_key="xxxxxxxxxxxxxxxx"
+  aws_secret_key="xxxxxxxxxxxxxxxx"
+  ```
+
+- __命令行参数指定__  
+可以在apply/plan时通过参数 ```-var```指定某变量的值,  
+或参数 ```-var-file``` 参数指定前面说的数据文件  
+  使用例: 
+  ```
+  terraform plan -var=aws_access_key="xxxxxxxxx" -var=aws_secret_key="xxxxxxxx"
+  ```
+
+
+### 变量赋值的顺序
+
+变量赋值的顺序如下, 越往后靠后的优先级越高
+1. 变量定义时的默认值
+2. 环境变量的值
+3. 文件 terraform.tfvars 中的设定
+4. 文件 terraform.tfvars.json 中的设定
+5. 文件 *.auto.tfvars 或 *.auto.tfvars.json 中的值  
+※ 有多个文件存在时, 按照文件名的顺序依次赋值
+6. 命令行执行参数```-var```和```-var-file```的值,   
+※ 有多个存在时, 按照命令行参数传入的顺序依次赋值
+
+
+###  演示实例
+
+准备下边的文件 [main.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/main.tf)  
+```
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 4.16"
+    }
+  }
+  required_version = ">= 1.2.0"
+}
+
+variable "aws_access_key" {
+
+  type        = string
+  description = "aws access key"
+  sensitive   = true
+}
+
+variable "aws_secret_key" {
+  type        = string
+  description = "aws secret key"
+  sensitive   = true
+}
+
+variable "enable_dns_hostnames" {
+  type        = bool
+  description = "enable dns hostname"
+  default     = true
+}
+
+variable "aws_regions" {
+    type = list(string)
+    description = "Region to use for AWS"
+    default = ["ap-northeast-1", "us-east-2", "us-west-1", "us-west-2"]
+
+}
+
+provider "aws" {
+  access_key = var.aws_access_key
+  secret_key = var.aws_secret_key
+  region     = var.aws_regions[0]
+}
+
+resource "aws_vpc" "vpc" {
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = var.enable_dns_hostnames
+  tags = {
+    Name = "my-vpc-demo"
+  }
+}
+```
+1. 直接执行  ```terraform plan```  
+由于没有指定aws使用 ```aws_access_key``` 和 ```aws_secret_key```  
+会像下边这样命令行提示输入   
+    ```
+    $ terraform plan
+    var.aws_access_key
+      aws access key
+
+      Enter a value: *******************
+
+    var.aws_secret_key
+      aws secret key
+
+      Enter a value: *******************
+
+    ....
+    (以下略)
+    ```
+2. 执行命令时通过命令行参数传入变量的值, 运行   
+```terraform plan -var='aws_access_key=XXXXXX' -var='aws_secret_key=XXXXXX' ```  
+  这时就不再提示输入key
+    ```
+    $ terraform plan -var='aws_access_key=XXXXXX' -var='aws_secret_key=XXXXXX'
+
+    Terraform used the selected providers to generate the following execution plan. Resource actions are indicated  
+    with the following symbols:
+      + create
+
+    ....
+    (以下略)
+    ```
+
+    > 这个地方有点坑, 试了好几次没有成功. 
+    > 最终发现不能像官网提示的那样加双引号, 去掉就好了. 
+    > 实际原因不详, 不知道是因为key中有特殊符号的原因, 还是别的什么. 
+
+3. 使用变量数据文件  
+准备文件 [terraform.tfvars](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/terraform.tfvars) , 放在当前的运行path下
+    ```
+    aws_access_key="xxxxxxxxxxxxxxxx"
+    aws_secret_key="xxxxxxxxxxxxxxxx"
+    ```
+    直接执行 ```terraform plan``` , 数据文件 terraform.tfvars 将被自动加载, 因此不需要aws的key
+    ```
+    $ terraform plan
+
+    Terraform used the selected providers to generate the following execution plan. Resource actions are indicated with the following symbols:
+      + create
+
+    ....
+    (以下略)
+    ```
+
+    将文件 terraform.tfvars 名改成 2-terraform.tfvars ,   
+    手动指定变量数据文件 , 运行 ```terraform plan -var-file=2-terraform.tfvars```
+    ```
+    $ terraform plan -var-file=2-terraform.tfvars
+
+    Terraform used the selected providers to generate the following execution plan. Resource actions are indicated  
+    with the following symbols:
+      + create
+
+    Terraform will perform the following actions:
+
+    ....
+    (以下略)
+    ```
 
 
