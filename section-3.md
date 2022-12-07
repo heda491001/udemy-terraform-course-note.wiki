@@ -374,6 +374,9 @@ resource "aws_vpc" "vpc" {
   tags                 = merge({ Name = "my-vpc-demo" }, local.common_tags)
 }
 
+output "vpc_id" {
+  value = aws_vpc.vpc.id
+}
 ```
 1. 直接执行  ```terraform plan```  
 由于没有指定aws使用 ```aws_access_key``` 和 ```aws_secret_key```  
@@ -475,7 +478,7 @@ local使用的例子:
 [main.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/main.tf)  
 
 ```
-(前略)
+
 ...
 
 resource "aws_vpc" "vpc" {
@@ -483,6 +486,8 @@ resource "aws_vpc" "vpc" {
   enable_dns_hostnames = var.enable_dns_hostnames
   tags                 = merge({ Name = "my-vpc-demo" }, local.common_tags)
 }
+
+...
 
 ```
 > 关于这里使用到的merge语法参见 (预留)
@@ -514,5 +519,20 @@ Plan: 1 to add, 0 to change, 0 to destroy.
 
 ...
 (略)
+
+```
+
+
+# Output
+
+
+对于生成的resouce的一些信息, 我们可以通过
+
+```
+...
+
+output "vpc_id" {
+  value = aws_vpc.vpc.id
+}
 
 ```
