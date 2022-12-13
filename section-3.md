@@ -525,8 +525,16 @@ Plan: 1 to add, 0 to change, 0 to destroy.
 
 # Output
 
+## Syntax
 
-对于生成的resouce的一些信息, 我们可以通过
+对于执行apply以后resouce的一些状态信息,   
+我们可以通过Output设定来输出到执行结果  
+
+> ※ 在这一节的阶段虽然只是输出到命令行就结束了, 但之后应该会有像类似cloudformation那样  
+　 在许多模板联合使用时, 通过输出一些状态信息来以供其他的模板使用
+
+设定的例子: 
+[main.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section3-Variables-and-Outputs/main.tf)  
 
 ```
 ...
@@ -536,3 +544,54 @@ output "vpc_id" {
 }
 
 ```
+
+执行结果: 
+
+```
+$ terraform apply
+
+......
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+vpc_id = "vpc-******************"
+```
+
+
+
+## 可被Output的Atributes
+
+首先, 存在本地的状态文件 ```terraform.tfstate``` 中保存的项目, 都可以被Output  
+除此之外, 还有一些信息并不默认保存在状态文件中, 也是可以被Output   
+具体的查看对象resource的文档中, [Attributes Reference] 中即为可Output的内容
+
+比如, 上边例子中创建的 aws_vpc , 就可以查阅下边的文档
+
+https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc#attributes-reference
+
+
+
+## Sensitive设定
+
+如果Output添加了设定 ```sensitive = true``` ,  
+在CLI中执行结果中就不再结果显示其值了    
+但是在本地的Terraform state文件中依然可以查看, 参见  
+<https://developer.hashicorp.com/terraform/language/values/outputs#sensitive-suppressing-values-in-cli-output>
+
+例如:
+```
+output "secret" {
+  sensitive = true
+  value     = "secret"
+}
+```
+执行写过的cli输出: 
+```
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + secret = (sensitive value)
+```
+
