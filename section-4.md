@@ -135,6 +135,8 @@ resource "aws_vpc" "vpc" {
 # 使用terrform定义ec2用的key pair
 
 
+aws_key_pair 示例: 
+
 ```
 resource "aws_key_pair" "deployer" {
   key_name   = "deployer-key"
@@ -146,14 +148,14 @@ resource "aws_key_pair" "deployer" {
 <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/key_pair>
 
 
-除了上边这种 将public key明文写到tf文件中 的方法以外  
-还可以使用terraform的tls_provite_key来提供key pair
+除了上边这种方法以外  
+还可以使用 terraform 提供的 tls_provite_key 来定义key pair
 
-tls_provite_key是一种resource , (只在本地生成使用? )
+tls_provite_key 是一种 resource , (只在本地生成使用? )
 >参考文档  
 <https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key>
 
-官方文档中的定义示例:
+tls_provite_key 示例:
 
 ```
 # ECDSA key with P384 elliptic curve
