@@ -269,6 +269,6 @@ Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 
 在aws是console中也可以看到,  
 名为deployer-key的key pair被做成了
-![](https://github.com/heda491001/udemy-terraform-course-note.wiki/blob/master/image/section-4/aws-deployer-key-pair.png)
+![](image/section-2-terraform-provider-register-list.png)
 
 
