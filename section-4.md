@@ -7,12 +7,12 @@ aws console使用的相关的就略过了, 不再详细的记录
 
 实验的内容大概包括
 
+- 做一个用来 login 我们 ec2 的key pair
 - 创建一个vpc  
     - 在vpc内创建一个subnet  
     ※ 还要将这个sebnet配成公有子网, 具体来说就是下边两个
     - 为vpc添加一个internet GateWay
     - 设定subnet的route table  
-- 做一个用来 login 我们 ec2 的key pair
 - 创建一个ec2实例, 包括
     - vpc/subnet的选定
     - ssh的secret-key的设定
@@ -269,6 +269,180 @@ Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 
 在aws是console中也可以看到,  
 名为deployer-key的key pair被做成了
-![](image/section-2-terraform-provider-register-list.png)
+![](image/section-4-aws-deployer-key-pair.png)
 
 
+# 创建 VPC 和网络相关的设定
+
+network相关的内容都在文件 [network.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section4-Deploy-a-Web-Server/network.tf) 中  , 就不整个贴在这里了  
+但接下来以resource单位简单的一一说明一下
+
+1. VPC 的定义  
+    这部分没什么可说的, 之前的例子中已经多次的做过了
+
+    ```
+    # create vpc
+    resource "aws_vpc" "my_vpc" {
+        cidr_block           = "10.0.0.0/16"
+        instance_tenancy     = "default"
+        enable_dns_hostnames = true
+        tags = {
+            Name = "My VPC"
+        }
+    }
+    ```    
+    定义的内容:   
+    - 创建了一个名字叫 my_vpc 的 vpc resource  
+        　※ 注意这里的名字是terraform内使用的resource名  
+        　　 下边的tag中name的定义才是aws中name tag
+    - cidr_block  
+    　　vpc 的IP范围(cidr_block)是 "10.0.0.0/16"
+    - instance_tenancy  
+    　　关于这个参数直接贴一下官方文档了, 说真的有点没太看懂  
+    　　感觉意思是: 规定了vpc中的instance是否必须为dedicate实例  
+    　　默认为 : false
+<https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc#instance_tenancy>
+    - enable_dns_hostnames  
+    　对应了 aws-vpc 的 enableDnsHostnames 属性  
+    　指: 是否为分配了公有ip的实例分配一个DNS hostname
+    　默认为 : false
+    - tags  
+    　设定vpc的tag  
+    　几乎所有的aws resource都有可以有这个选项, 以后对于其他的resource就不重复说明了
+
+
+2.  vpc子网的设定  
+    子网(subnet)的定义如下  
+    ```
+    # Create a Subnet 
+    resource "aws_subnet" "my_subnet" {
+      vpc_id     = aws_vpc.my_vpc.id
+      cidr_block = "10.0.1.0/24"
+      tags = {
+        Name = "My Subnet"
+      }
+    }
+    ```
+    本例中subnet只做了最基本被要求的定义  
+    参数和前边的vpc也基本重复就不过多赘述了
+
+
+3.  Internet 网关(internet gateway)   
+    示例: 
+    ```
+    # internet gateway
+    resource "aws_internet_gateway" "my_internet_gateway" {
+      vpc_id = aws_vpc.my_vpc.id
+
+      tags = {
+        Name = "My Internet Gateway"
+      }
+    }
+    ```
+    Internet网关一共就这两个可以设定的参数  
+    　　vpc_id : 给Internet网关指定一个使用的vpc  
+    　　tags : 跟其他的resource一样  
+
+4.  路由表(route table)的设定   
+    ```
+    # route table
+    resource "aws_route_table" "my_route_table" {
+      vpc_id = aws_vpc.my_vpc.id
+
+      route {
+        cidr_block = "0.0.0.0/0"
+        gateway_id = aws_internet_gateway.my_internet_gateway.id
+      }
+
+      tags = {
+        Name = "Route Table"
+      }
+    }
+    ```
+    主要的参数:   
+    　　vpc_id (必须)  
+    　　　　路由表所在的vpc  
+    　　　　※ 注意和下的route association区分  
+    　　route (可选)  
+    　　　　路由条目的list   
+    　　　　以一个block来定义
+
+> ※ terraform也支持通过aws_route来定义单条路由  
+文档: <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route>
+
+5.  Route association 设定  
+    将 route_table 和指定的 vpc/subnet 进行关联  
+
+    ```
+    # Create a Route association
+    resource "aws_route_table_association" "my_rt_association" {
+      subnet_id      = aws_subnet.my_subnet.id
+      route_table_id = aws_route_table.my_route_table.id
+    }
+    ```
+
+> ※  
+不是太理解这么做的用意, 不过确实是对应了aws的vpc和subnet设定中的route-table-association.
+
+6.  Security Group    
+    定义给ec2实例使用的SG
+    ```
+    # create security group
+    resource "aws_security_group" "my_sg" {
+      name   = "HTTP and SSH"
+      vpc_id = aws_vpc.my_vpc.id
+    
+      ingress {
+        from_port   = 80
+        to_port     = 80
+        protocol    = "tcp"
+        cidr_blocks = ["0.0.0.0/0"]
+      }
+    
+      ingress {
+        from_port   = 22
+        to_port     = 22
+        protocol    = "tcp"
+        cidr_blocks = ["0.0.0.0/0"]
+      }
+    
+      egress {
+        from_port   = 0
+        to_port     = 0
+        protocol    = -1
+        cidr_blocks = ["0.0.0.0/0"]
+      }
+    }
+    ```
+    注意一下这里的ingress和egress定义的写法  
+    　　可以重复写, 相当于保存在一个列表里  
+    　　具体的可以参考这篇文档
+    <https://developer.hashicorp.com/terraform/language/attr-as-blocks?_ga=2.5792368.2108334380.1671665830-1056670876.1669357286>
+
+
+执行terraform apply
+
+
+```
+
+.....
+
+  Enter a value: yes
+
+aws_vpc.my_vpc: Creating...
+aws_vpc.my_vpc: Still creating... [10s elapsed]
+aws_vpc.my_vpc: Creation complete after 12s [id=vpc-XXXXXXX]
+aws_internet_gateway.my_internet_gateway: Creating...
+aws_subnet.my_subnet: Creating...
+aws_security_group.my_sg: Creating...
+aws_internet_gateway.my_internet_gateway: Creation complete after 1s [id=igw-XXXXXXXX]
+aws_route_table.my_route_table: Creating...
+aws_subnet.my_subnet: Creation complete after 1s [id=subnet-XXXXXXX]
+aws_route_table.my_route_table: Creation complete after 2s [id=rtb-XXXXXX]
+aws_route_table_association.my_rt_association: Creating...
+aws_route_table_association.my_rt_association: Creation complete after 0s [id=rtbassoc-XXXXX]
+aws_security_group.my_sg: Creation complete after 4s [id=sg-XXXXX]
+
+Apply complete! Resources: 6 added, 0 changed, 0 destroyed.
+
+```
