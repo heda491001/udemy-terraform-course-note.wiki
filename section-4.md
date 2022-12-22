@@ -131,3 +131,143 @@ resource "aws_vpc" "vpc" {
   }
 }
 ```
+
+# 使用terrform定义ec2用的key pair
+
+
+```
+resource "aws_key_pair" "deployer" {
+  key_name   = "deployer-key"
+  public_key = "ssh-rsa XXXXXXXXXXXXXXXX email@example.com"
+}
+```
+
+> 官方的文档:   
+<https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/key_pair>
+
+
+除了上边这种 将public key明文写到tf文件中 的方法以外  
+还可以使用terraform的tls_provite_key来提供key pair
+
+tls_provite_key是一种resource , (只在本地生成使用? )
+>参考文档  
+<https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key>
+
+官方文档中的定义示例:
+
+```
+# ECDSA key with P384 elliptic curve
+resource "tls_private_key" "ecdsa-p384-example" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P384"
+}
+
+# RSA key of size 4096 bits
+resource "tls_private_key" "rsa-4096-example" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
+# ED25519 key
+resource "tls_private_key" "ed25519-example" {
+  algorithm = "ED25519"
+}
+```
+
+
+
+
+
+结合前边的, 我们可以对ec2使用的key pair进行如下的定义
+
+[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/ssh.tf)
+
+```
+resource "tls_private_key" "ssh-key" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
+resource "aws_key_pair" "deployer" {
+  key_name   = "deployer-key"
+  public_key = tls_private_key.ssh-key.public_key_openssh
+}
+```
+> ※ 注意: tls_private_key在apply后可以提供多个内容  
+> 可能用到的比如
+> - public_key_openssh  
+> private_key_openssh
+>
+> - public_key_pem  
+> private_key_pem  
+> private_key_pem_pkcs8
+>
+> - public_key_fingerprint_md5  
+> public_key_fingerprint_sha256
+> 
+> aws_key_pair中public_key使用的是 public_key_openssh
+
+
+
+terraform apply  执行结果: 
+
+```
+$ terraform apply
+
+Terraform used the selected providers to generate the following execution plan. Resource actions are
+indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # aws_key_pair.deployer will be created
+  + resource "aws_key_pair" "deployer" {
+      + arn             = (known after apply)
+      + fingerprint     = (known after apply)
+      + id              = (known after apply)
+      + key_name        = "deployer-key"
+      + key_name_prefix = (known after apply)
+      + key_pair_id     = (known after apply)
+      + key_type        = (known after apply)
+      + public_key      = (known after apply)
+      + tags_all        = (known after apply)
+    }
+
+  # tls_private_key.ssh-key will be created
+  + resource "tls_private_key" "ssh-key" {
+      + algorithm                     = "RSA"
+      + ecdsa_curve                   = "P224"
+      + id                            = (known after apply)
+      + private_key_openssh           = (sensitive value)
+      + private_key_pem               = (sensitive value)
+      + private_key_pem_pkcs8         = (sensitive value)
+      + public_key_fingerprint_md5    = (known after apply)
+      + public_key_fingerprint_sha256 = (known after apply)
+      + public_key_openssh            = (known after apply)
+      + public_key_pem                = (known after apply)
+      + rsa_bits                      = 4096
+    }
+
+Plan: 2 to add, 0 to change, 0 to destroy.
+
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+  Enter a value: yes
+
+tls_private_key.ssh-key: Creating...
+tls_private_key.ssh-key: Creation complete after 1s [id=5885d5e2a5035656001bb9de04b17e6f76164b58]
+aws_key_pair.deployer: Creating...
+aws_key_pair.deployer: Creation complete after 1s [id=deployer-key]
+
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+
+```
+
+在aws是console中也可以看到,  
+名为deployer-key的key pair被做成了
+
+![](image\section-4\aws-deployer-key-pair.png)
+
+
