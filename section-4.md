@@ -182,7 +182,7 @@ resource "tls_private_key" "ed25519-example" {
 
 结合前边的, 我们可以对ec2使用的key pair进行如下的定义
 
-[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section4-Deploy-a-Web-Server/ssh.tf)
+[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section4-Deploy-a-Web-Server/ssh.tf)
 
 ```
 resource "tls_private_key" "ssh-key" {
@@ -269,7 +269,6 @@ Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 
 在aws是console中也可以看到,  
 名为deployer-key的key pair被做成了
-
-![](image\section-4\aws-deployer-key-pair.png)
+![](https://github.com/heda491001/udemy-terraform-course-note.wiki/blob/master/image/section-4/aws-deployer-key-pair.png)
 
 

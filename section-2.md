@@ -254,7 +254,7 @@ resource "aws_vpc" "vpc" {
 provider的一览:  
 <https://registry.terraform.io/browse/providers>  
 
-![](image\section-2\terraform-provider-register-list.png)
+![](https://github.com/heda491001/udemy-terraform-course-note.wiki/blob/master/image/section-2/terraform-provider-register-list.png)
 
 > provider除了常用的cloud提供商, 还支持k8s  
 
