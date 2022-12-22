@@ -151,11 +151,11 @@ resource "aws_key_pair" "deployer" {
 除了上边这种方法以外  
 还可以使用 terraform 提供的 tls_provite_key 来定义key pair
 
-tls_provite_key 是一种 resource , (只在本地生成使用? )
+tls_private_key 是一种 resource , (只在本地生成使用? )
 >参考文档  
 <https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key>
 
-tls_provite_key 示例:
+tls_private_key 示例:
 
 ```
 # ECDSA key with P384 elliptic curve
@@ -182,7 +182,7 @@ resource "tls_private_key" "ed25519-example" {
 
 结合前边的, 我们可以对ec2使用的key pair进行如下的定义
 
-[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/ssh.tf)
+[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section4-Deploy-a-Web-Server/work/ssh.tf)
 
 ```
 resource "tls_private_key" "ssh-key" {
