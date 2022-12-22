@@ -182,7 +182,7 @@ resource "tls_private_key" "ed25519-example" {
 
 结合前边的, 我们可以对ec2使用的key pair进行如下的定义
 
-[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section4-Deploy-a-Web-Server/work/ssh.tf)
+[ssh.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section4-Deploy-a-Web-Server/ssh.tf)
 
 ```
 resource "tls_private_key" "ssh-key" {
