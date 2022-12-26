@@ -275,43 +275,51 @@ Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 # 创建 VPC 和网络相关的设定
 
 network相关的内容都在文件 [network.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section4-Deploy-a-Web-Server/network.tf) 中  , 就不整个贴在这里了  
-但接下来以resource单位简单的一一说明一下
+但接下来以resource单位简单的一一说明一下  
+包括:
+1. <a href="#p1"> VPC 的定义  </a>
+2. <a href="#p2"> vpc子网的设定  </a>
+3. <a href="#p3"> Internet 网关(internet gateway)   </a>
+4. <a href="#p4"> 路由表(route table)的设定   </a>
+5. <a href="#p5"> Route association 设定  </a>
+6. <a href="#p6"> Security Group    </a>
 
-1. VPC 的定义  
-    这部分没什么可说的, 之前的例子中已经多次的做过了
 
-    ```
-    # create vpc
-    resource "aws_vpc" "my_vpc" {
-        cidr_block           = "10.0.0.0/16"
-        instance_tenancy     = "default"
-        enable_dns_hostnames = true
-        tags = {
-            Name = "My VPC"
-        }
+## <a id="p1">1. VPC 的定义  </a>
+这部分没什么可说的, 之前的例子中已经多次的做过了
+
+```
+# create vpc
+resource "aws_vpc" "my_vpc" {
+    cidr_block           = "10.0.0.0/16"
+    instance_tenancy     = "default"
+    enable_dns_hostnames = true
+    tags = {
+        Name = "My VPC"
     }
-    ```    
-    定义的内容:   
-    - 创建了一个名字叫 my_vpc 的 vpc resource  
-        　※ 注意这里的名字是terraform内使用的resource名  
-        　　 下边的tag中name的定义才是aws中name tag
-    - cidr_block  
-    　　vpc 的IP范围(cidr_block)是 "10.0.0.0/16"
-    - instance_tenancy  
-    　　关于这个参数直接贴一下官方文档了, 说真的有点没太看懂  
-    　　感觉意思是: 规定了vpc中的instance是否必须为dedicate实例  
-    　　默认为 : false
+}
+```    
+定义的内容:   
+- 创建了一个名字叫 my_vpc 的 vpc resource  
+    　※ 注意这里的名字是terraform内使用的resource名  
+    　　 下边的tag中name的定义才是aws中name tag
+- cidr_block  
+　　vpc 的IP范围(cidr_block)是 "10.0.0.0/16"
+- instance_tenancy  
+　　关于这个参数直接贴一下官方文档了, 说真的有点没太看懂  
+　　感觉意思是: 规定了vpc中的instance是否必须为dedicate实例  
+　　默认为 : false
 <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc#instance_tenancy>
-    - enable_dns_hostnames  
-    　对应了 aws-vpc 的 enableDnsHostnames 属性  
-    　指: 是否为分配了公有ip的实例分配一个DNS hostname
-    　默认为 : false
-    - tags  
-    　设定vpc的tag  
-    　几乎所有的aws resource都有可以有这个选项, 以后对于其他的resource就不重复说明了
+- enable_dns_hostnames  
+　对应了 aws-vpc 的 enableDnsHostnames 属性  
+　指: 是否为分配了公有ip的实例分配一个DNS hostname
+　默认为 : false
+- tags  
+　设定vpc的tag  
+　几乎所有的aws resource都有可以有这个选项, 以后对于其他的resource就不重复说明了
 
 
-2.  vpc子网的设定  
+## <a id="p2">2. vpc子网的设定  </a>
     子网(subnet)的定义如下  
     ```
     # Create a Subnet 
@@ -327,7 +335,7 @@ network相关的内容都在文件 [network.tf](https://github.com/heda491001/ud
     参数和前边的vpc也基本重复就不过多赘述了
 
 
-3.  Internet 网关(internet gateway)   
+## <a id="p3">3. Internet 网关(internet gateway)  </a> 
     示例: 
     ```
     # internet gateway
@@ -343,7 +351,7 @@ network相关的内容都在文件 [network.tf](https://github.com/heda491001/ud
     　　vpc_id : 给Internet网关指定一个使用的vpc  
     　　tags : 跟其他的resource一样  
 
-4.  路由表(route table)的设定   
+##  <a id="p4">4. 路由表(route table)的设定 </a>
     ```
     # route table
     resource "aws_route_table" "my_route_table" {
@@ -370,7 +378,7 @@ network相关的内容都在文件 [network.tf](https://github.com/heda491001/ud
 > ※ terraform也支持通过aws_route来定义单条路由  
 文档: <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route>
 
-5.  Route association 设定  
+## <a id="p5">5.  Route association 设定</a>
     将 route_table 和指定的 vpc/subnet 进行关联  
 
     ```
@@ -384,7 +392,7 @@ network相关的内容都在文件 [network.tf](https://github.com/heda491001/ud
 > ※  
 不是太理解这么做的用意, 不过确实是对应了aws的vpc和subnet设定中的route-table-association.
 
-6.  Security Group    
+## <a id="p6">6.  Security Group </a>
     定义给ec2实例使用的SG
     ```
     # create security group
