@@ -454,3 +454,127 @@ aws_security_group.my_sg: Creation complete after 4s [id=sg-XXXXX]
 Apply complete! Resources: 6 added, 0 changed, 0 destroyed.
 
 ```
+
+
+# 创建ec2实例
+
+ec2 的设定文件如下  
+[ec2.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section4-Deploy-a-WebServer/ec2.tf)
+
+
+```
+# Create a EC2 Instance (Ubuntu 2204)
+resource "aws_instance" "node" {
+  instance_type          = var.instance_type
+  ami                    = var.ami_ubuntu
+  key_name               = aws_key_pair.deployer.id
+  vpc_security_group_ids = [aws_security_group.my_sg.id]
+  subnet_id              = aws_subnet.my_subnet.id
+
+  tags = {
+    Name = "TF Generated EC2"
+  }
+
+
+  root_block_device {
+    volume_size = 10
+  }
+
+  user_data = <<-EOL
+  #!/bin/bash -xe
+  sudo apt update
+  sudo apt install nginx --yes 
+  EOL
+}
+```
+第一大块, 就是上边的ec2实例的相关设定
+具体设定也没有什么好多说的, 都是 aws 的内容
+- instance_type  
+    实例的类型 
+- ami            
+  使用的ami镜像的 id 
+- key_name  
+用来login ec2的 key-pair 的 id  
+可以看到这里使用了之前定义 deployer
+- vpc_security_group_ids  
+ec2的 sg 设定, 使用了前面定义的 my_sg
+- subnet_id  
+使用的subnet, 使用了前面定义的 my_subnet
+- tag  
+给ec2添加的tag
+- user data  
+ec2 的 user data , 不多赘述了 , ec2在init阶段只执行一次的命令
+
+> note1:  
+这里的 instance_type 和 ami 两个参数使用了变量,  
+变量的具体定义在文件 [variable.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/master/section4-Deploy-a-WebServer/variable.tf) 中
+
+> note2:    ※ 自己做的时候踩了个坑, 姑且记录一下  
+>结论: 使用的 ami 的 id 最好先确认一下  
+>- 我一开始是直接抄了老师代码里的设定  
+>执行后启动ec2实例的时候报错说找不到resource  
+>  ```
+>  │ Error: error collecting instance settings: couldn't find >resource
+>  │
+>  │   with aws_instance.node,
+>  │   on ec2.tf line 2, in resource "aws_instance" "node":
+>  │    2: resource "aws_instance" "node" {
+>  │
+>  ```
+>- 原因:  
+>  - 老师的代码设定了aws的 region (法兰克福) .  
+>  - 而自己的代码为了方便看直接把 region这一部分删掉了 ,   
+> region 使用的是 aws-cli 的默认值 也就是东京
+>  - 而 ami 镜像是跟 region 绑定的, 不同region的ami id也不一样 
+>  - 因此找不到ami镜像
+>
+> 最后重新在aws console上确认了ami后, 执行成功
+
+
+
+```
+
+# Create and assosiate an Elastic IP
+resource "aws_eip" "eip" {
+  instance = aws_instance.node.id
+  vpc      = true
+}
+```
+第二部分, 做了一个给 EC2 用的 EIP  
+目的: 更方便的在执行apply后查看web server的结果
+
+```
+output "ec2_public_ip" {
+
+  value = aws_eip.eip.public_ip
+}
+```
+最后, 将上边的 EIP 的地址直接输出在 console 里
+
+# 执行结果
+
+
+```
+...
+
+Apply complete! Resources: 10 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+ec2_public_ip = "XXX.XXX.XXX.XXX"
+
+```
+
+这时访问结果的ip地址
+
+![](image/section-4-welcome-to-niginx.PNG)
+
+
+> 这个实验可以发现,   
+各个 resource 直接有很多相互参照的部分,  
+但 terraform 会自动安排这个 resource 的做成顺序  
+并不需要手动去调节
+
+> note:  
+做完注意使用 ``` terraform destroy ``` 删掉resource  
+ec2 还是要钱的
