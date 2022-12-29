@@ -570,11 +570,105 @@ ec2_public_ip = "XXX.XXX.XXX.XXX"
 ![](image/section-4-welcome-to-niginx.PNG)
 
 
-> 这个实验可以发现,   
-各个 resource 直接有很多相互参照的部分,  
+> note-1 :  
+这个实验可以发现, 虽然各个 resource 相互参照的部分,  
 但 terraform 会自动安排这个 resource 的做成顺序  
 并不需要手动去调节
 
-> note:  
+> note-2 :  
 做完注意使用 ``` terraform destroy ``` 删掉resource  
 ec2 还是要钱的
+
+
+# 补充 
+
+## 1. AWS认证授权
+
+课程的这部分其实在前边的部分已经记录的很详细了  
+terraform 在进行 aws 的认证时会自动的使用 aws-cli 的设定  
+使用命令 ``` aws configure list ``` , 能正常显示 key 的相关设定的话,  
+在tf文件内的provider设定就可以省略
+
+## 2. depends_on
+
+> 正如前边的例子所展示的  
+在编写terraform的tf文件时, 可将各个部分放在不同的文件中  
+terraform的provider就会自所有的tf文件整合, 并且分析其中的依赖关系进行部署
+
+但是对于一些隐性的依赖关系, terraform没有办法自动分析出来的  
+可在resource中使用 ``` depends_on ``` , 来声明依赖关系
+
+参考文档  
+<https://developer.hashicorp.com/terraform/language/meta-arguments/depends_on>
+
+示例: 
+```
+resource "aws_iam_role" "example" {
+  name = "example-role"
+
+  # assume_role_policy is omitted for brevity in this example. Refer to the
+  # documentation for aws_iam_role for a complete example.
+  assume_role_policy = "..."
+}
+
+resource "aws_iam_instance_profile" "example" {
+  # Because this expression refers to the role, Terraform can infer
+  # automatically that the role must be created first.
+  role = aws_iam_role.example.name
+}
+
+resource "aws_iam_role_policy" "example" {
+  name   = "example"
+  role   = aws_iam_role.example.name
+  policy = jsonencode({
+    "Statement" = [{
+      # This policy allows software running on the EC2 instance to
+      # access the S3 API.
+      "Action" = "s3:*",
+      "Effect" = "Allow",
+    }],
+  })
+}
+
+resource "aws_instance" "example" {
+  ami           = "ami-a1b2c3d4"
+  instance_type = "t2.micro"
+
+  # Terraform can infer from this that the instance profile must
+  # be created before the EC2 instance.
+  iam_instance_profile = aws_iam_instance_profile.example
+
+  # However, if software running in this EC2 instance needs access
+  # to the S3 API in order to boot properly, there is also a "hidden"
+  # dependency on the aws_iam_role_policy that Terraform cannot
+  # automatically infer, so it must be declared explicitly:
+  depends_on = [
+    aws_iam_role_policy.example
+  ]
+}
+
+```
+
+简单的解释一下上边的例子
+- 做成的东西:  
+  1. 供 ec2 实例使用 aws_iam_role   
+  2. 供 aws_iam_role 实例使用 aws_iam_role_policy
+  3. 供 ec2 设定时使用的 aws_iam_instance_profile 
+  4. 一个 ec2 实例
+- 如果没有 ec2 设定中的 depends_on 字段  
+  provider分析出的其中的依存关系是下边这样  
+    ![](image/section-4-depends-on.png)
+    ※ 倒霉就倒霉在这个 role 和 policy 的关系, 是现有 role, 然后才有 policy
+- 没有 denpends_on 时的问题  
+  生成 ec2 虽然赋予了 role , 但其中的 policy 可能还在制作过程中  
+  导致 ec2 的 init 阶段并没有 policy 的相应权限   
+  ※ 比方本例中, 假如 ec2 需要在 init 阶段 ( 比如user-data 的设定里 )
+  　 使用 s3 相关的 api , 可能会因为没有权限导致error
+- 使用 depends_on 的关键字的设定, 就可使 ec2 实例的部署在 policy 做成完以后  
+  确保上面的问题不会发生
+
+> 注意:   
+文档中还指出, 应尽量避免 depends_on 关键字的使用.  
+手动设定依赖关系可能会使 terraform 的执行计划变得特别保守, 
+导致整个部署的速度异常缓慢. 
+  
