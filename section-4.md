@@ -657,7 +657,8 @@ resource "aws_instance" "example" {
   4. 一个 ec2 实例
 - 如果没有 ec2 设定中的 depends_on 字段  
   provider分析出的其中的依存关系是下边这样  
-    ![](image/section-4-depends-on.png)
+    ![](image/section-4-depends-on.png)  
+    
     ※ 倒霉就倒霉在这个 role 和 policy 的关系, 是现有 role, 然后才有 policy
 - 没有 denpends_on 时的问题  
   生成 ec2 虽然赋予了 role , 但其中的 policy 可能还在制作过程中  
