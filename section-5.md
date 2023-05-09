@@ -65,60 +65,88 @@ output "vpc_id" {
 ## Functions
 
 在terraform的模板中可以使用一些提供给我们的函数  
-所有的函数的定义和用法, 可以参考这里的官方文档  
+
+\[官方文档\]  
 https://www.terraform.io/language/functions
+
+下面列举几类常见的function  
+※ 以下在演示时会使用``` terraform console``` 进入交互式界面进行演示
 
 常见的函数:  
 
 Numeric:  
-- min()　->　最小值
-- max()　->　最大值
+- ```min( args1 , args2 , args3 ..... )```  
+  　Returns the smallest number from the set.
+- ```max( args1 , args2 , args3 ..... )```
+  　Returns the greatest number from the set.
 
+使用例
 ```
-$ terraform console
 > min(12, 23, 1, 30)
 1
+> max(12, 54, 3)
+54
 ```
 
 String:   
-- lower()　->　转化成小写
-- upper()　->　转化成大写
+- ```lower(string)```  
+  　lower converts all cased letters in the given string to lowercase.
+- ```upper(string)```  
+  　converts letters in a string to uppercase
+- ```join(separator, list)```  
+　produces a string by concatenating together all elements of a given list of strings with the given delimiter.
+- ```split(separator, string)```  
+　produces a list by dividing a given string at all occurrences of a given separator.
+- ```regex(pattern, string)```  
+　applies a regular expression to a string and returns the matching substrings.
 
+使用例
 ```
-> lower("TEST")
-"test"
+> lower("HELLO")
+hello
+
+> upper("hello")
+HELLO
+
+> join(", ", ["foo", "bar", "baz"])
+foo, bar, baz
+
+> split(",", "foo,bar,baz")
+[
+  "foo",
+  "bar",
+  "baz",
+]
+
+> regex("(\\d\\d\\d\\d)-(\\d\\d)-(\\d\\d)", "2019-02-01")
+[
+  "2019",
+  "02",
+  "01",
+]
 ```
 
 Collection:  
-- lookup(map_name, key_name, *default_value )  
-  - 查找一个collection中的元素. 和直接使用"点"来调用不同的是  
-  - 可以设置一个默认值, 这样在没取到元素时就不会error
-- merge(map1, map2)
-  - 将两个collection的合并
+- ```lookup(map, key, default)```  
+　lookup retrieves the value of a single element from a map, given its key.   
+　If the given key does not exist, the given default value is returned instead.
 
+- ```merge(map1, map2)```  
+　merge takes an arbitrary number of maps or objects, and returns a single map or object  
+　that contains a merged set of elements from all arguments.
+
+使用例
 ```
-> lookup(var.vpc_cidr_block, "public")
-"192.168.0.0/16"
-> lookup(var.vpc_cidr_block, "public1")
-╷
-│ Error: Error in function call
-│
-│   on <console-input> line 1:
-│   (source code not available)
-│
-│ Call to function "lookup" failed: lookup failed to find key "public1".
-╵
+> lookup({a="ay", b="bee"}, "a", "what?")
+ay
+> lookup({a="ay", b="bee"}, "c", "what?")
+what?
 
-
-> lookup(var.vpc_cidr_block, "public1", "unknow")
-"unknow"
->
-
-> merge(var.vpc_cidr_block, {"public1": "1.1.1.1/32"})
+> merge({a="b", c="d"}, {e="f", c="z"})
 {
-"private" = "10.1.0.0/16"
-"public" = "192.168.0.0/16"
-"public1" = "1.1.1.1/32"
+  "a" = "b"
+  "c" = "z"
+  "e" = "f"
 }
 ```
 
