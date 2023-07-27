@@ -56,5 +56,5 @@ resource "aws_vpc" "vpc" {
 > }
 > ```
 > which you can find in the official doc's example ↓
-> ![](/image/sec8-image1.png)
+> ![](image/sec8-image1.png)
 

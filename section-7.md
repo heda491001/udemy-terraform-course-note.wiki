@@ -298,7 +298,7 @@ Node          Address         Status  Type    Build   Protocol  DC   Partition  
 
 consul还提供了一个web的ui, 就是上边启动的8500端口, 可以直接在浏览器中打开查看
 
-![consul-ui](/image/sec7-consul-ui.png)
+![consul-ui](image/sec7-consul-ui.png)
 
 回到terraform, 在provider的tf文件的backend中配置为consul, 具体的内容如下
 ```
@@ -335,7 +335,7 @@ terraform {
 具体保存的内容其实之前保存在s3上是一样的
 
 可以直接通过consul的ui来查看key-value的内容
-![consul-state](/image/sec7-consul-key-value.png)
+![consul-state](image/sec7-consul-key-value.png)
 
 也可以通过consul的命令来查看  
 ※ 这里是在docker的容器中执行的命令, 所以需要加上docker exec consul-demo
