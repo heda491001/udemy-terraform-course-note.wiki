@@ -199,229 +199,265 @@ commands will detect it and remind you to do so if necessary.
 }
 ```
 
+# remote state 的锁机制
 
+通过remote来分享state之后, 当然就会有一个更新冲突的问题  
+terraform提供的办法是, 可以给state上一个锁, 这样就可以避免多个人同时修改state的问题  
+这个锁的状态的保存可以有很多种选择, 这里我们选择AWS DynamoDB来保存锁的状态  
 
-<!-- 
-# What is a module?  
-Module可以理解成Python里的library或者模块，主要是为了代码重用和防止重新造轮子。
+## 演示
+首先, 在AWS的DynamoDB中创建一个table, 用来保存锁的状态  
+具体的过程略, 参数参考下边的内容  
+　Partition key : LockID  
+　sort key : none  
+　table settings : default
 
-
-> Module可以是本地的，也可以是远程的。
-> - 远程module可以在https://registry.terraform.io/browse/modules 查看下载
-> - 远程module会在引用时，通过terraform init下载到本地。
-> - 远程module需要指定版本
-> - 本地的module需要指定路径
-
-> Structure  
-> 和“函数”类似，输入->函数体->输出。   
-> - input  
->   　在使用module时传入的变量  
->   　具体的做法是:   
->   　　- 在module内先定义variable, 并在resource中使用  
->   　　- 在引用module是, 替换掉这个variable的值, 来实现input
-> - resources  
->   　使用module实际生成的一些resource
-> - output  
->   　生成资源后的一些信息可以output出来, 以供引用时后续使用
-
-
-# 定义和使用本地的module
-
-
-
-完整的demo代码参考这里  
-https://github.com/heda491001/udemy-terraform-course-note/blob/main/section6-module/demo-1
-
-## 定义 
-
-> 之前说过terraform的规则是 "文件夹下边的所有.tf文件, 回合并成一个大文件"  
-> 相应的, module在定义时, module的名字是所在路径的名字
-
-module的定义部分  
-./demo-1/module/vpc
-
-三个文件: 
-- input的部分的 [variable.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section6-module/demo-1/module/vpc/variable.tf)  
-  ```
-  variable "aws_vpc_cidr_block" {
-  type    = string
-  default = "10.0.0.0/16"
-  }
-  ```
-  
-- resource部分的 [main.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section6-module/demo-1/module/vpc/main.tf)  
-  ```
-  # create vpc
-  resource "aws_vpc" "my_vpc" {
-    cidr_block           = var.aws_vpc_cidr_block
-    instance_tenancy     = "default"
-    enable_dns_hostnames = true
-  }
-
-  # Create a Subnet
-  resource "aws_subnet" "my_subnet" {
-    vpc_id     = aws_vpc.my_vpc.id
-    cidr_block = cidrsubnet(var.aws_vpc_cidr_block, 8, 1)
-  }
-
-  # internet gateway
-  resource "aws_internet_gateway" "my_internet_gateway" {
-    vpc_id = aws_vpc.my_vpc.id
-
-  }
-  ```
-
-- output部分的 [outputs.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section6-module/demo-1/module/vpc/outputs.tf) 
-  ```
-  output "id" {
-      value = aws_vpc.my_vpc.id
-  }
-  ```
-
-
-## 本地创建和使用module
-[network.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section6-module/demo-1/network.tf)
-
+然后, 在刚才的backends的设定中, 添加下边的内容
 ```
-# 导入一个module "my_vpc"
-module "my_vpc" {
-
-  # module的文件路径 , 用source指定
-  source = "./modules/vpc"
-
-  # 将module中aws_vpc_cidr_block , 
-  # 设置为了变量 var.aws_vpc_cidr_block 的值 ,也就是input
-  aws_vpc_cidr_block = var.aws_vpc_cidr_block
-}
-
-# 同样的模板再做一个 "my_vpc_2"
-module "my_vpc_2" {
-  source = "./modules/vpc"
-  
-  # 当然也可直接指定值
-  aws_vpc_cidr_block = "10.1.0.0/16"
-}
-
-output "vpc_id" {
-
-  # 引用module的output时, 像下边这样 module.[module_name].[output_name]
-  value = module.my_vpc.id
-}
+  dynamodb_table = "<刚才创建的table名>"
 ```
 
-## 下载和使用远程的module
+然后执行terraform init, 就会自动的在dynamodb中创建一个lock的状态  
+```
+$ terraform init
+```
 
-可以在terraform的registry中查看一些可用的module  
-[link]  
-https://registry.terraform.io/
+> 注意, 如果是直接接着上边的演示做的话, 可能会提示需要merge state  
+> 这时按照提示, 执行```terraform init -migrate-state``` 即可
+
+然后, 执行apply, 在确认时候先不要输入yes,  
+而是直接打开另一个终端, 执行同样的apply
+这时, 会发现第二个apply会被阻塞, 直到第一个apply执行完毕  
+
+第二个apply的输出如下
+```
+$ terraform apply
+terraform apply  
+╷
+│ Error: Error acquiring the state lock
+│ 
+│ Error message: ConditionalCheckFailedException: The conditional request failed
+│ Lock Info:
+│   ID:        xxxxxx-xxxx-xxxx-xxxx-xxxxxx
+│   Path:      <state_backend_bucket>/<state_file>
+│   Operation: OperationTypeApply
+│   Who:       <user_locked_the_state>
+│   Version:   1.3.4
+│   Created:   2023-07-03 17:48:03.6098849 +0000 UTC
+│   Info:      
+│ 
+│ 
+│ Terraform acquires a state lock to protect the state from being written       
+│ by multiple users at the same time. Please resolve the issue above and try    
+│ again. For most commands, you can disable locking with the "-lock=false"      
+│ flag, but this is not recommended.
+╵
+``` 
+
+> 具体的底层上, lock是如何通过terraform操作的, 这里就不展开了  
+> 其实也不用太关心, 能用就可以了
 
 
-比如, 在registry上可以搜索到aws vpc 的 module  
-　- 这里有的module的相关说明，  
-　- 包括可以使用的 input / output , 生成的resource
-![](image/section-6-aws-vpc-module.png)
+# Consul
 
-最基本的使用例子也即图片中的 ``Provision Instructions``
+除了aws的s3还支持很多其他的backend, 这里介绍一下consul的backend  
 
-下面是一个更实际的例子 , 创建一个vpc
+> 暂时可以简单的理解为一个hashicorp提供的分布式的ey-value数据库, 可用来保存state的状态.  
+> 但其实还是有很多其他的功能的, 这里就不展开了. consul的位置和etcd类似, 但是功能更强大一些.
 
-[network.tf](https://github.com/heda491001/udemy-terraform-course-note/blob/main/section6-module/demo-2/network.tf)
+官网 ↓  
+https://developer.hashicorp.com/consul
 
-``` terraform
-module "vpc" {
 
-  # 使用时resource像下边这样, 如果不确定可以参考上边registry网页上的示例
-  source  = "terraform-aws-modules/vpc/aws"
-  version = ">= 3.14.2"
+## 演示
 
-  # 接下来就是相关的 input , 详情可以参考registry网页上的说明
 
-  name           = "my-vpc"                             # vpc名字
-  cidr           = "10.0.0.0/16"                        # vpc的cidr地址范围
-  azs            = ["eu-central-1a"]                    # 在哪个 az
-  public_subnets = [cidrsubnet("10.0.0.0/16" , 8, 1)]   # 子网的cidr
-  create_igw = true                                     # 要不要internet gateway
+首先, 需要安装consul, 这里直接使用docker镜像来起一个consul的服务
 
-  manage_default_security_group  = true                         # sg的设定
-  default_security_group_egress  = var.aws_sg_egress_rules      # sg的出规则
-  default_security_group_ingress = var.aws_sg_ingress_rules     # sg的进规则
-}
+```
+$ docker run -d --name=consul-demo -p 8500:8500 consul:1.15.4 
+```
 
-output "vpc_public_subnets" {
-  
-  # 使用想要调用输出时, 可以像下边这样
-  value = module.vpc.public_subnets[0]
-}
 
-# SG使用的ingress和egress的参数, 保存在var里边了
+> 注意这里的版本号需要手动指定，consul没有默认的latest版本省略会报错, 这里使用的是1.15.4版本
 
-variable "aws_sg_ingress_rules" {
-  type = list(map(string))
-  default = [
-    {
-      from_port   = 80
-      to_port     = 80
-      protocol    = "tcp"
-      cidr_blocks = "0.0.0.0/0"
-    },
-    {
-      from_port   = 22
-      to_port     = 22
-      protocol    = "tcp"
-      cidr_blocks = "0.0.0.0/0"
+> 这里我们直接启动了一个consul的server mode, 
+> 也可以启动多个server来组成一个集群, 但是这里就不展开了. 
+> 关于consul的相关内容:
+> https://github.com/heda491001/consul-note
+
+> 原本 udemy 课程上的演示还配置了ACL, 我怎么弄都没弄成功, 这次省略了
+
+启动之后可以使用下边的命令查看consul的状态
+
+```
+$ docker exec consul-demo consul members
+Node          Address         Status  Type    Build   Protocol  DC   Partition  Segment
+0a0cf357a6f6  127.0.0.1:8301  alive   server  1.15.4  2         dc1  default    <all>
+```
+
+consul还提供了一个web的ui, 就是上边启动的8500端口, 可以直接在浏览器中打开查看
+
+![consul-ui](/image/sec7-consul-ui.png)
+
+回到terraform, 在provider的tf文件的backend中配置为consul, 具体的内容如下
+```
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 4.16"
     }
-  ]
-}
+  }
 
-variable "aws_sg_egress_rules" {
-  type = list(map(string))
-  default = [
-    {
-      from_port   = 0
-      to_port     = 0
-      protocol    = -1
-      cidr_blocks = "0.0.0.0/0"
-    }
-  ]
+  required_version = ">= 1.2.0"
+
+  backend "consul" {
+    address = "localhost:8500"
+    scheme  = "http"
+    path    = "test/terraform.tfstate"
+  }
 }
 ```
+核心的就是backend的配置, 其他的内容和之前的s3的配置是一样的  
+> ``address = "localhost:8500"``  
+> 这个是consul的地址, 和上边启动时候用的是一样的
 
-> 先执行 ``terraform init`` , 这时terraform会下载需要的module  
-> 下载的module会保存到 .terraform/modules的下面, 在本地可以直接查看其源代码  
-> ![](image/section-6-module-initial.png)
+> ``scheme  = "http"``  
+也就是使用什么协议和consul通信, 这里使用的是http
+(也支持https, 按理说https肯定是更推荐的, 但是这里就不展开了)
 
-## Pulich Module
+> ``path = "test/terraform.tfstate"``  
+这个是保存state的路径, 也就是key的名字,   
+这里使用的是test/terraform.tfstate
 
-自己发布一个module到terraform的上去, 还是有一些要求的
+可以在consul上看到这个key的内容, 也即是state  
+具体保存的内容其实之前保存在s3上是一样的
 
-参考下边  
-https://www.terraform.io/registry/modules/publish
+可以直接通过consul的ui来查看key-value的内容
+![consul-state](/image/sec7-consul-key-value.png)
+
+也可以通过consul的命令来查看  
+※ 这里是在docker的容器中执行的命令, 所以需要加上docker exec consul-demo
+
+```
+$ docker exec consul-demo consul kv get test/terraform.tfstate
+```
+
+# Re-creation Resources
 
 
-how to
-- 要有一个github账号
-- github上按规定的命名格式, 创建一个repo
-- repo里放置module的文件代码, 文件结构也有一些要求
-  - 参考 https://www.terraform.io/language/modules/develop/structure
-  - 要包含文件
-    - main.tf
-    - variables.tf
-    - outputs.tf
-    - README.md
-    - LICENSE
-    - .gitignore
-  - 最小的要求文件大概是这样的   
-    ```
-    $ tree minimal-module/
-    .
-    ├── README.md
-    ├── main.tf
-    ├── variables.tf
-    ├── outputs.tf
-    ```
-- repo的文件准备好之后, 在github上release一个版本
-- 然后在terraform的registry网站上, 使用github账户登录
-- 发布module , 选择刚才的 github repo
+有些时候, 有些直接apply无法更新  
+会需要重新创建某些资源, 比如  
+一个EC2实例
+- 之前的实例被删除了, 是无法更新的
+- 需要更新user data(启动后bootstrap), 但是这个客观上是没法之后更新的
 
-> 发布完之后就可以在registry中搜索到
-> 页面上的readme, input 和 output 会根据github上代码的内容自动生成 -->
+可以使用``--replace``参数来重新创建资源  
+具体的用法如下, replace后边的内容是resource的id
+```
+terraform apply -replace="aws_instance.example[0]"
+```
+
+> ※ 注意: 
+> ``replace``不能和``-destroy``一起使用, 会报错
+
+> 课程里提到是使用``taint``来标记, 但是这个命令已经被废弃了
+> - ``taint``的用法是 ``terraform taint aws_instance.example[0]``, 标记被污染的资> 源  
+> - 如果想要取消标记, 可以使用``terraform untaint aws_instance.example[0]``  
+> - 这时候再使用``terraform apply``就会重新创建这个资源, ``apply``后会自动的取消标记  
+
+## 补充: destroy mode 和 Refresh-only mode
+
+在执行``apply``和``plan``的时候, 有3种模式
+
+### normal mode
+- 默认的模式, 也是之前使用的模式
+- 会对比当前的state和tf配置文件的内容, 生成一个plan, 然后执行变更
+
+### refresh-only mode
+- 只会对比当前的state和tf配置文件的内容, 生成一个plan不会执行变更, 只更新state
+- 使用场景:
+  - 当state文件被意外的修改了, 比如手动修改了state文件
+  - 手动修改了infra的配置, 需要调整state和tf配置文件的内容  
+- 使用方法
+  - ``terraform apply -refresh-only`` 或者 ``terraform plan -refresh-only``
+  - 曾经可以只用``terraform refresh``来执行, 但是这个命令已经不推荐了
+    - 因为使用``-refresh-only``执行时候, 可以会像normal mode一样提示变更的内容, 
+    - 而``refresh``则会无提示地直接的更新state, 比较危险
+
+> ※
+其实也体现出了terraform的局限性, 可能也是因为是第三方的,  
+他不能监视实际的infra的状态, 以此来更新state或者生成变更plan.  
+而这个在一些第一方的IaC工具中是可以做到的, 比如:  
+AWS的cloudformation就有漂移检测(drift detection)的功能.  
+https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html
+
+### destroy mode
+- 会直接的删除所有的resource
+- 使用场景:
+  - 开发环境一次性的infra, 用完像清理干净
+- 使用方法
+  - ``terraform apply -destroy`` 或者 ``terraform plan -destroy``
+  - 也可以直接使用``terraform destroy``来执行, 但现在已经不推荐了
+
+
+# import
+
+有时候, 会有一些已经存在的infra, 需要将其纳入terraform的管理
+这时候就需要使用``import``命令
+
+> ※ 注意:
+> import只是将资源纳入terraform的管理, 并不会自动的生成tf配置文件  
+> 需要手动的编写tf配置文件, 并且声明好向对应的resource
+
+使用方法:
+```
+terraform import <resource_type>.<resource_name> <resource_id>
+```
+
+比如, 在aws上有一个vpc, id是vpc-xxxxxx
+然后在tf配置文件中, 有一个aws_vpc的resource, 名字是vpc-1
+配置大概如下
+```
+resource "aws_vpc" "vpc-1" {
+
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = true
+  tags                 = {
+    Name = "terraform-vpc"
+  }
+}
+```
+※ 当然实际操作时, 别忘了还有provider等其他的配置
+
+这时候, 就可以使用import命令将这个vpc纳入terraform的管理
+```
+terraform import aws_vpc.vpc-1 vpc-xxxxxx
+```
+
+这里的``aws_vpc.vpc-1``就是resource的id, ``vpc-xxxxxx``就是vpc的id  
+resource的id是由resource的type和name组成的, 用``.``来连接  
+
+使用count的resource的id的话, id的格式是 ``<resource_type>.<resource_name>[<index>]``  
+使用for_each的resource的id的话, id的格式是 ``<resource_type>.<resource_name>[<key>]``  
+※ 注意 for_each的key是文字列, 所以在实际的使用中, 会加上双引号
+
+> 备注:
+> 在我们import的时候, 注意不要同一个resource给import多次
+> 一个resource只能有一个id, 否则会报错
+> 比如, 我已经用tf文件创建了一个vpc, 然后直接import到刚才的tf文件设定中的resource id上, 就会像下边这样报错
+> ```
+> aws_vpc.vpc: Importing from ID "vpc-0527a06f68db5ef9c"...
+> aws_vpc.vpc: Import prepared!
+>   Prepared aws_vpc for import
+> ╷
+> │ Error: Resource already managed by Terraform
+> │
+> │ Terraform is already managing a remote object for aws_vpc.vpc. To > import to this address you must first remove the existing object from > the state.
+> ╵
+> ```
+
+
+
+
