@@ -170,9 +170,10 @@ $ terraform workspace new dev
 $ terraform workspace new test
 $ terraform workspace new prod
 
-// list all workspaces
+// list all workspaces 
 $ terraform workspace list
-// or
+
+// or show current workspace
 $ terraform workspace show
 
 // switch to another workspace
@@ -184,6 +185,141 @@ $ terraform workspace delete dev
 
 If we don't specify the workspace,  
 it will use the workspace "default" .
+
+example of workspace: 
+
+`main.tf`
+```
+locals {
+  common_tags = {
+    Environment = "${terraform.workspace}"
+  }
+}
+
+# create vpc
+resource "aws_vpc" "my_vpc" {
+  cidr_block           = var.vpc_cidr_block[terraform.workspace]
+  instance_tenancy     = "default"
+  enable_dns_hostnames = true
+  tags                 = merge(local.common_tags, { Name = "my-vpc-${terraform.workspace}" })
+}
+
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 4.16"
+    }
+  }
+  required_version = ">= 1.2.0"
+}
+
+```
+
+`variables.tf`
+```
+variable "vpc_cidr_block" {
+  type        = map(string)
+  description = "base cidr block for vpc"
+}
+```
+
+`terraform.tfvars`
+```
+vpc_cidr_block = {
+  dev  = "10.0.0.0/16"
+  test   = "10.1.0.0/16"
+  prod = "10.2.0.0/16"
+}
+```
+
+command:
+```
+$ terraform init
+
+... ...
+
+$ terraform workspace list
+  default
+  dev
+* prod
+  test
+
+$ terraform workspace select dev
+Switched to workspace "dev".
+
+$ terraform apply -auto-approve
+
+... ...
+Plan: 2 to add, 0 to change, 0 to destroy.
+aws_vpc.my_vpc: Creating...
+aws_vpc.my_vpc: Still creating... [10s elapsed]
+aws_vpc.my_vpc: Creation complete after 12s [id=vpc-00304ce9f084e7490]
+aws_subnet.my_subnet[0]: Creating...
+aws_subnet.my_subnet[0]: Creation complete after 0s [id=subnet-05dd450eb3f612bd7]
+
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+
+```
+
+> after executing the example above,  
+> we can find the state file is stored in the folder "terraform.tfstate.d" ,  
+> each workspace has its own state file.  
+> 
+> and in the folder ".terraform" , we can find a file named "environment" ,
+> which is the config of current workspace we are using.
+> ```
+> $ ll
+> total 8
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:22 ./
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:09 ../
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:15 .terraform/
+> -rwxrwxrwx 1 hesai hesai 1407 Aug 30 01:15 .terraform.lock.hcl*
+> -rwxrwxrwx 1 hesai hesai  859 Aug 30 01:09 main.tf*
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:11 terraform.tfstate.d/
+> -rwxrwxrwx 1 hesai hesai  142 Aug 30 01:09 terraform.tfvars*
+> -rwxrwxrwx 1 hesai hesai  210 Aug 30 01:09 variables.tf*
+> 
+> $ find terraform.tfstate.d/ 
+> terraform.tfstate.d/
+> terraform.tfstate.d/dev
+> terraform.tfstate.d/dev/terraform.tfstate
+> terraform.tfstate.d/prod
+> terraform.tfstate.d/test
+> 
+> $ ll .terraform/
+> total 0
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:15 ./
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:22 ../
+> -rwxrwxrwx 1 hesai hesai    3 Aug 30 01:11 environment*
+> drwxrwxrwx 1 hesai hesai 4096 Aug 30 01:15 providers/
+> 
+> $ cat .terraform/environment 
+> dev
+> 
+> ```
+>
+> so if we use the workspace feature,  
+> the state file and variables file will be separated by workspace automatically.  
+> in above example, we didn't set up a backend, by default  
+> it will use local state file and separated by folder for each workspace.
+>
+> As for backend like consul, it will be separated by key. like below:   
+> Anyway, the state will be separated by workspace automatically.  
+>
+> ![](image/section-9-mutli-workspace-consul-state.png)
+> 
+
+
+
+
+
+
+
+
+
+
+
 
 
 
