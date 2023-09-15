@@ -139,9 +139,10 @@ https://developer.hashicorp.com/terraform/language/settings/backends/s3
 ```
 terraform {
   backend "s3" {
-    bucket = "mybucket"         # bucket的名字
-    key    = "path/to/my/key"   # 文件的路径
-    region = "us-east-1"        # region
+    bucket = "mybucket"            # bucket的名字
+    key    = "path/to/my/key"      # 文件的路径
+    region = "us-east-1"           # region
+　　　　　　　　dynamodb_table = "tablename"
   }
 }
 ```
